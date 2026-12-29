@@ -1,0 +1,24 @@
+class Elsewhere < Formula
+  desc "Animated postcards for your terminal"
+  homepage "$homepage"
+  version "$version"
+  depends_on :macos
+
+  on_arm do
+    url "$arm_url"
+    sha256 "$arm_sha256"
+  end
+
+  on_intel do
+    url "$intel_url"
+    sha256 "$intel_sha256"
+  end
+
+  def install
+    bin.install "elsewhere"
+  end
+
+  test do
+    assert_match "Elsewhere", shell_output("#{bin}/elsewhere --help")
+  end
+end
