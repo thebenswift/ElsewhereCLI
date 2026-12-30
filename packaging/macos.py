@@ -50,7 +50,11 @@ def main():
              "--identifier", "elsewhere", executable],
             check=True,
         )
-        subprocess.run(["xcrun", "lipo", "-verify_arch", arch, executable], check=True)
+        actual_arch = subprocess.check_output(
+            ["xcrun", "lipo", "-archs", executable], text=True
+        ).strip()
+        if actual_arch != arch:
+            sys.exit(f"Expected {arch} executable, got {actual_arch!r}")
         subprocess.run(["codesign", "--verify", executable], check=True)
         if platform.machine() == arch:
             subprocess.run([executable, "--help"], check=True)
