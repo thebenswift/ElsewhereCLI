@@ -2,7 +2,7 @@
 
 *Take a little trip without leaving your terminal.*
 
-Explore 27 animated postcards across twelve countries. Choose a country from the
+Explore 28 animated postcards across thirteen destinations. Choose a country from the
 alphabetical **Destinations** list, then move through its postcards to change the large preview. The scenes
 use colored, printable ASCII characters. The interface uses Unicode for flags,
 local names, borders, and controls.
@@ -11,6 +11,7 @@ local names, borders, and controls.
 | --- | --- |
 | China | Great Wall, Shanghai Bund, and Li River |
 | Egypt | Pyramids of Giza |
+| England | Big Ben and Westminster |
 | France | Eiffel Tower and Mont Saint-Michel |
 | Italy | Grand Canal and Tuscan Hills |
 | Japan | Tokyo Tower, Mount Fuji, and Dotonbori |
@@ -47,14 +48,19 @@ offline and draws every scene locally.
 
 ## Homebrew on macOS
 
-Once the tap is published, Homebrew installs the prebuilt executable for your
-Mac, with support for both Apple Silicon and Intel.
+Homebrew installs the prebuilt executable for your Mac, with support for both
+Apple Silicon and Intel.
 
 ```sh
-brew install OWNER/tap/elsewhere
+brew install thebenswift/tap/elsewhere
 ```
 
-Replace `OWNER` with the GitHub account that owns the `homebrew-tap` repository.
+If Elsewhere is already installed, update the tap and upgrade the formula.
+
+```sh
+brew update
+brew upgrade thebenswift/tap/elsewhere
+```
 
 ### Publishing a release
 
@@ -63,11 +69,10 @@ Push a tag such as `v0.1.0` that matches the version in `Cargo.toml`. The
 archives and a ready-to-install `elsewhere.rb` to the GitHub release. To try
 the builds without publishing, run the workflow manually from the Actions tab.
 
-Create a public `OWNER/homebrew-tap` repository for the first release. For each
-release, put the generated `elsewhere.rb` in that repository at
+For each release, put the generated `elsewhere.rb` in `thebenswift/homebrew-tap` at
 `Formula/elsewhere.rb`. The formula pins both archive URLs and SHA-256
-checksums. After the tap update, verify with `brew install OWNER/tap/elsewhere`
-and `brew test OWNER/tap/elsewhere`.
+checksums. After the tap update, verify with `brew install thebenswift/tap/elsewhere`
+and `brew test thebenswift/tap/elsewhere`.
 
 ## Start somewhere
 
@@ -82,6 +87,7 @@ cargo run -- maokong --night --season summer
 cargo run -- alishan --sunrise
 cargo run -- dotonbori --night
 cargo run -- phuket --day
+cargo run -- london --fog
 cargo run -- chichen-itza --day
 cargo run -- giza --sunset
 cargo run -- great-wall --sunrise
@@ -101,7 +107,7 @@ A place name opens fullscreen. Use **Esc** to return to the browser.
 The place IDs are `taipei`, `maokong`, `alishan`, `tokyo`, `fuji`, `dotonbori`,
 `seoul`, `busan`, `singapore`, `supertrees`, `bangkok`, `railay`, `phuket`, `halong`, `hoian`, `paris`,
 `mont`, `venice`, `tuscany`, `chichen-itza`, `giza`, `great-wall`, `shanghai`,
-`guilin`, `sf`, `ny`, and `la`.
+`guilin`, `sf`, `ny`, `la`, and `london`.
 The daily postcard is picked by UTC date. Use `--list --favorites` to
 print just the saved places.
 
@@ -114,7 +120,7 @@ Wander can cycle through your favorites, or stay on one if only one is saved.
 ## Light and weather
 
 The clock follows each destination's UTC offset, including the summer-time
-change in Egypt, France, Italy, and the United States. New York uses Eastern time.
+change in Egypt, England, France, Italy, and the United States. New York uses Eastern time.
 San Francisco and Los Angeles use Pacific time. Automatic lighting blends
 through dawn, day, sunset and night on a stylized local schedule. Seasons
 follow the local calendar. Try spring blossoms in Tokyo, summer fireflies
@@ -331,7 +337,7 @@ values. Named weather and lighting options also work as shortcuts, such as
 - `src/scenes/mod.rs` registers countries and pairs each scene's metadata with
   a drawing function. `src/scenes/art.rs` provides clipped, cell-based drawing
   helpers. Country modules hold the individual postcards.
-- `src/tests.rs` exercises navigation and renders all 27 scenes into
+- `src/tests.rs` exercises navigation and renders all 28 scenes into
   Ratatui's in-memory terminal at different sizes.
 
 Every view passes its own rectangle to the same drawing function. Fixed

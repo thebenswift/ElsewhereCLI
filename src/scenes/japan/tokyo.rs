@@ -52,7 +52,11 @@ fn paint(a: &mut Art) {
         }
     }
     a.city(track, track * 2 / 5, 109);
-    tower(a, a.w * 65 / 100, track);
+    let tower_base = track - (track / 10).max(1);
+    tower(a, a.w * 68 / 100, tower_base);
+    if track >= 8 {
+        a.city(track, (track - tower_base).max(1), 92);
+    }
     if a.w >= 32 && track >= 6 {
         temple(a, track);
     }
@@ -66,7 +70,7 @@ fn paint(a: &mut Art) {
 // The broad, upswept roof of Zojo-ji sits in front of the modern skyline.
 fn temple(a: &mut Art, track: i32) {
     let mid = a.w * 34 / 100;
-    let span = (a.w * 27 / 100).min(track * 2);
+    let span = (a.w * 24 / 100).min(track * 2);
     let eave = track - (track * 31 / 100).max(if track >= 12 { 6 } else { 3 });
     let rise = (track / 5).max(1);
     let top = eave - rise;

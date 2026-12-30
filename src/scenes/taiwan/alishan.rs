@@ -90,7 +90,7 @@ fn paint(a: &mut Art) {
                 let spread = if branch * 4 > height * 3 {
                     0
                 } else {
-                    branch / 3
+                    (branch * 2 / 3 - branch.rem_euclid(3)).max(0).min(a.w / 13)
                 };
                 for dx in -spread..=spread {
                     let n = noise(x + dx, y);
@@ -140,6 +140,8 @@ fn railway(a: &mut Art, track: i32) {
         }
     }
     let lamp = track - if tall { 2 } else { 1 };
-    a.glow(front, lamp, (7, 2), YELLOW, 0.45);
-    a.put(front - 1, lamp, '*', YELLOW);
+    if (1..=a.w).contains(&front) {
+        a.glow(front - 1, lamp, (7, 2), YELLOW, 0.45);
+        a.put(front - 1, lamp, '*', YELLOW);
+    }
 }

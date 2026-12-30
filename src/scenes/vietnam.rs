@@ -99,14 +99,22 @@ fn bay(a: &mut Art) {
     }
     a.water(shore, rgb(0x237778));
     let x = ((a.tick / 7 + a.w as u64 / 2) % (a.w as u64 + 14)) as i32 - 7;
-    let y = shore + a.h / 7;
-    let size = (a.h / 4).clamp(2, 9);
+    let depth = a.h - shore;
+    let y = shore + depth * 2 / 3;
+    let size = (a.h / 5).clamp(1, 8).min((y - shore).max(1));
     for j in 0..size {
-        for k in 0..=j {
+        let width = (j * 3 / 2).min(size);
+        for k in 0..=width {
             a.ink(
                 x + k - size / 2,
                 y - size + j,
-                if k == 0 { '|' } else { '-' },
+                if k == 0 {
+                    '|'
+                } else if k == width {
+                    '/'
+                } else {
+                    '-'
+                },
                 YELLOW,
                 rgb(0xb55836),
             );
@@ -123,16 +131,19 @@ fn bay(a: &mut Art) {
 fn lanterns(a: &mut Art) {
     a.sky(a.h, rgb(0x17142c), rgb(0xb54a48));
     let roof = a.h * 3 / 4;
+    let street = a.h - (a.h / 8).max(1);
     for x in 0..a.w {
         let col = x % 17;
-        let top = roof + (col - 8).abs() * a.h / 64;
-        let eave = roof + a.h / 9;
+        let distance = (x - a.w / 2).abs() as f32 / a.w as f32;
+        let ridge = roof + a.h / 12 - (distance * a.h as f32 * 0.55) as i32;
+        let top = ridge + (col - 8).abs() * a.h / 64;
+        let eave = ridge + (a.h / 9).max(1);
         let wall = mix(
             rgb(0x633126),
             rgb(0xb66a36),
             (noise(x / 17, 2) % 6) as f32 / 6.,
         );
-        for y in top..a.h {
+        for y in top..street {
             let (ch, fg, bg) = if y == top {
                 (if col < 8 { '/' } else { '\\' }, PINK, rgb(0x422738))
             } else if y <= eave {
@@ -140,29 +151,61 @@ fn lanterns(a: &mut Art) {
             } else if col % 4 == 0 {
                 ('|', rgb(0x3c2531), wall)
             } else if (5..12).contains(&col) {
-                (':', YELLOW, rgb(0x462435))
+                let shutter = noise(x / 17, 7) % 3 == 0;
+                (
+                    if shutter { '=' } else { ':' },
+                    if shutter { wall } else { YELLOW },
+                    rgb(0x462435),
+                )
             } else {
                 (' ', CREAM, wall)
             };
             a.ink(x, y, ch, fg, bg);
         }
+        for y in street..a.h {
+            let paving = mix(rgb(0x45353d), rgb(0xab8971), a.air.daylight() * 0.7);
+            let lit = if (5..12).contains(&col) { 0.2 } else { 0. };
+            let bg = mix(paving, rgb(0xd99961), lit);
+            a.ink(
+                x,
+                y,
+                if noise(x, y) % 7 == 0 { '.' } else { ' ' },
+                paving,
+                bg,
+            );
+        }
     }
-    let large = a.h >= 16;
-    let step = if large { 11 } else { 6 };
-    for row in 0..2 {
+    let (w, h) = (a.w, a.h);
+    let large = h >= 16;
+    for row in 0..if a.h >= 9 { 2 } else { 1 } {
+        let step = if large && row == 0 {
+            13
+        } else if large {
+            9
+        } else {
+            6
+        };
+        let cable = |x: i32| {
+            let d = x as f32 / w as f32 - 0.5;
+            ((0.19 - d * d * 0.52) * h as f32) as i32 + row * h / 3
+        };
         for x in 0..a.w {
-            let d = x as f32 / a.w as f32 - 0.5;
-            let y = ((0.18 - d * d * 0.6) * a.h as f32) as i32 + row * a.h / 3;
-            a.put(x, y, '_', rgb(0x956672));
-            if x % step != step / 2 * row + 1 {
-                continue;
-            }
+            let y = cable(x);
+            let wire = match cable(x + 1) - cable(x - 1) {
+                1.. => '\\',
+                0 => '_',
+                _ => '/',
+            };
+            a.put(x, y, wire, rgb(0x956672));
+        }
+        for x in (step / 2..a.w - 1).step_by(step as usize) {
+            let y = cable(x);
             let phase = a.tick as f32 / 14. + x as f32;
             let c = [YELLOW, PINK, rgb(0xff7959), CYAN][((x / step + row) % 4) as usize];
             let cx = x + phase.sin().round() as i32;
-            let cy = y + if large { 3 } else { 1 };
+            let cy = y + if large && row == 0 { 3 } else { 1 };
             a.glow(cx, cy, (step, step / 2), c, 0.6 + 0.15 * phase.cos());
-            if large {
+            if large && row == 0 {
                 a.put(x, y + 1, '|', YELLOW);
                 a.text(cx - 1, cy - 1, ".-.", c);
                 a.text(cx - 2, cy, "(|||)", c);

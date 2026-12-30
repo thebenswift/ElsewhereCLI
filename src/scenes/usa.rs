@@ -124,27 +124,32 @@ fn golden_gate(a: &mut Art) {
     a.orb(a.w * 7 / 8, a.h / 6, rgb(0xffcc94));
     a.clouds(shore / 2, CREAM);
     a.hills(shore, a.h / 3, rgb(0x425d69), 16);
-    a.water(shore, rgb(0x315972));
 
-    let left = a.w / 4;
-    let right = a.w * 3 / 4;
+    let w = a.w;
+    let left = w / 4;
+    let right = w * 3 / 4;
     let span = (right - left).max(1);
-    let rise = (deck - top).max(0);
+    let rise = (deck - top - 1).max(0);
     let orange = mix(rgb(0xa34c48), rgb(0xf18255), a.air.daylight());
     let steel = rgb(0x673c4c);
-    for x in 0..a.w {
-        let y = if x < left {
-            top + rise * (left - x) / left.max(1)
+    let cable = |x| {
+        if x < left {
+            let t = (left - x) as f32 / left.max(1) as f32;
+            top + (rise as f32 * (1. - (1. - t).powi(2))).round() as i32
         } else if x > right {
-            top + rise * (x - right) / (a.w - right).max(1)
+            let t = (x - right) as f32 / (w - right - 1).max(1) as f32;
+            top + (rise as f32 * (1. - (1. - t).powi(2))).round() as i32
         } else {
             let t = (x - left) as f32 / span as f32;
-            top + (t * (1. - t) * 3.3 * rise as f32).round() as i32
-        };
-        let glyph = if (x < left || x > (left + right) / 2) && x <= right {
-            '/'
-        } else {
-            '\\'
+            top + (t * (1. - t) * 3.7 * rise as f32).round() as i32
+        }
+    };
+    for x in 0..a.w {
+        let y = cable(x);
+        let glyph = match cable(x + 1) - cable(x - 1) {
+            1.. => '\\',
+            0 => '_',
+            _ => '/',
         };
         a.put(x, y, glyph, orange);
         if x % 4 == 0 {
@@ -154,9 +159,9 @@ fn golden_gate(a: &mut Art) {
         }
         a.ink(x, deck, '=', orange, steel);
     }
-    let separation = (a.w / 28).clamp(1, 5);
+    let separation = (a.w / 34).clamp(1, 5);
     for center in [left, right] {
-        for y in top..=shore {
+        for y in top..shore {
             let crossbeam = y == top || y == deck || y == (top + deck) / 2;
             for dx in -separation..=separation {
                 if dx.abs() == separation || crossbeam {
@@ -165,7 +170,13 @@ fn golden_gate(a: &mut Art) {
                 }
             }
         }
+        if shore - deck >= 2 {
+            for dx in -separation - 1..=separation + 1 {
+                a.ink(center + dx, shore - 1, '=', rgb(0xb59b91), steel);
+            }
+        }
     }
+    a.water(shore, rgb(0x315972));
     let headlight = (a.tick / 2 % a.w as u64) as i32;
     a.put(headlight, deck - 1, '.', YELLOW);
     a.put(a.w - headlight - 1, deck + 1, '.', rgb(0xffad85));
@@ -199,13 +210,24 @@ fn liberty(a: &mut Art) {
     let span = (a.w / 7).max(2);
     let rock = rgb(0x4c4f51);
     for dx in -span..=span {
-        a.ink(x + dx, island, '_', rgb(0x8c8879), rock);
+        let bank = rgb(0x8c8879);
+        let edge = dx.abs() * 4 >= span * 3;
+        a.ink(x + dx, island, if edge { '.' } else { '_' }, bank, rock);
+        if a.h - island >= 3 && !edge {
+            a.ink(
+                x + dx,
+                island + 1,
+                if dx % 3 == 0 { ':' } else { '_' },
+                bank,
+                rock,
+            );
+        }
     }
     let pedestal = (a.h / 7).max(1);
     let body = (a.h * 2 / 7).max(2);
     let base = island - pedestal;
     let head = base - body;
-    let half = (a.w / 28).clamp(1, 5);
+    let half = (a.w / 28).min(body / 2).clamp(1, 5);
     let patina = mix(rgb(0x477b79), rgb(0x8bbb9e), a.air.daylight());
     let copper_shadow = rgb(0x315c60);
     let stone = mix(rgb(0x6a6167), rgb(0xb3a591), a.air.daylight());
@@ -214,10 +236,14 @@ fn liberty(a: &mut Art) {
         for dx in -width..=width {
             let ch = if dx.abs() == width {
                 '|'
-            } else if y == base {
+            } else if y == base || y == island - 1 {
                 '='
+            } else if y == island - 2 && dx == 0 {
+                '|'
+            } else if noise(x + dx, y) % 6 == 0 {
+                '.'
             } else {
-                ':'
+                ' '
             };
             a.ink(x + dx, y, ch, CREAM, stone);
         }
@@ -237,14 +263,33 @@ fn liberty(a: &mut Art) {
     }
     a.ink(x, head, 'o', CREAM, copper_shadow);
     a.text(x - 2, head - 1, "\\^^^/", patina);
-    a.put(x + half + 1, head + 2, ']', patina);
-    let torch = x - half - 2;
-    for y in head - 1..=head + 2 {
-        let ch = if y < head + 1 { '|' } else { '\\' };
-        a.put(torch + (y - head).max(0), y, ch, patina);
+    let shoulder = head + 1;
+    a.ink(x + 1, shoulder, ']', patina, copper_shadow);
+    let reach = (body / 2).max(2).min(half + 3);
+    let wrist = (head - reach + 1).max(1);
+    let torch = x - reach;
+    let mut last = if wrist < shoulder { torch } else { x - 1 };
+    for y in wrist..=shoulder {
+        let next = torch + (y - wrist) * (reach - 1) / (shoulder - wrist).max(1);
+        for col in last..=next {
+            a.ink(
+                col,
+                y,
+                if next == last { '|' } else { '\\' },
+                patina,
+                copper_shadow,
+            );
+        }
+        last = next;
     }
-    a.glow(torch, head - 2, (7, 3), YELLOW, 0.36);
-    a.put(torch, head - 2, '*', YELLOW);
+    a.glow(
+        torch,
+        wrist - 1,
+        (7, 3),
+        YELLOW,
+        0.36 * (1. - a.air.daylight()),
+    );
+    a.put(torch, wrist - 1, '*', YELLOW);
 
     let ferry = (a.tick / 6 % (a.w as u64 + 12)) as i32 - 6;
     let y = (island + (a.h - island) / 2).min(a.h - 1);
@@ -267,6 +312,7 @@ fn griffith(a: &mut Art) {
     let plaster = mix(rgb(0x837995), rgb(0xe3d1b4), day);
     let roof = mix(rgb(0x39364c), rgb(0x77757b), day);
     let glass = mix(rgb(0xffcb80), rgb(0x64708a), day);
+    let terrace = rgb(0x635568);
     let wall_height = (a.h / 6).max(2);
     let y = base - wall_height;
     for x in w / 5..=w * 4 / 5 {
@@ -289,6 +335,24 @@ fn griffith(a: &mut Art) {
                 if window { glass } else { CREAM },
                 if window { roof } else { plaster },
             );
+        }
+    }
+    if a.h - base >= 2 {
+        for x in w / 6..=w * 5 / 6 {
+            a.ink(x, base, '=', plaster, terrace);
+            a.ink(
+                x,
+                base + 1,
+                if x % 6 == 0 { ':' } else { '_' },
+                plaster,
+                terrace,
+            );
+        }
+        for step in 0..((a.h - base) / 2).min(4) {
+            let half = (w / 12).max(2) + step * 2;
+            for dx in -half..=half {
+                a.ink(w / 2 + dx, base + step + 1, '=', plaster, terrace);
+            }
         }
     }
     for (center, scale) in [(29, 19), (71, 19), (50, 11)] {

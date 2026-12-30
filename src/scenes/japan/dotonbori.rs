@@ -47,8 +47,11 @@ fn paint(a: &mut Art) {
     .into_iter()
     .enumerate()
     {
-        let x = a.w * [3, 18, 73, 89][i] / 100;
-        let y = quay * [2, 1, 1, 2][i] / 3;
+        if a.w < 36 && i % 2 == 1 {
+            continue;
+        }
+        let x = (a.w * [3, 18, 73, 89][i] / 100).min(a.w - label.len() as i32);
+        let y = (quay * [2, 1, 1, 2][i] / 3).min(quay - 3);
         for dx in -1..=label.len() as i32 {
             a.ink(x + dx, y, ' ', tint, rgb(0x342450));
         }
@@ -104,6 +107,10 @@ fn billboard(a: &mut Art, quay: i32, lit: f32) {
     let height = runner.len() as i32 + 3;
     let left = (a.w / 2 - width / 2).clamp(0, a.w - width);
     let top = (quay - height - 2).max(0);
+    for y in top + height..quay - 1 {
+        a.ink(left + 1, y, '|', PINK, rgb(0x352947));
+        a.ink(left + width - 2, y, '|', PINK, rgb(0x352947));
+    }
     let panel = mix(rgb(0x2149b0), rgb(0x567fd4), a.air.daylight());
     for row in 0..height {
         for dx in 0..width {

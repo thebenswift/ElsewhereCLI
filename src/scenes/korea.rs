@@ -78,7 +78,8 @@ fn seoul(a: &mut Art) {
     a.city(h, h / 3, 27);
     let base = h * 2 / 3;
     for i in 0..a.w {
-        let top = base + ((i - x).abs() * h / a.w).min(h / 3);
+        let slope = ((i - x).abs() as f32 / a.w as f32).powf(1.5);
+        let top = (base + (slope * h as f32 * 0.85) as i32 + noise(i / 3, 14) % 2).min(h);
         for j in top..h {
             let n = noise(i, j);
             let shade = mix(
@@ -100,8 +101,12 @@ fn seoul(a: &mut Art) {
     if h >= 14 {
         for j in base..h {
             let d = (j - base) as f32;
-            let path = x + (d * 0.65).sin().mul_add(d, -d * 0.7) as i32;
-            a.text(path - 1, j, "_=", rgb(0x717986));
+            let t = d / (h - base) as f32;
+            let path = x + (t * t * (0.10 * (t * 6.).sin() - 0.10) * a.w as f32) as i32;
+            let half = 1 + (t * 3.) as i32;
+            for dx in -half..=half {
+                a.ink(path + dx, j, '_', rgb(0x717986), rgb(0x333948));
+            }
             if j % 3 == 0 {
                 a.glow(path + 2, j, (6, 3), YELLOW, 0.32);
                 a.put(path + 2, j, 'o', YELLOW);
@@ -130,14 +135,17 @@ fn seoul(a: &mut Art) {
 
 fn busan(a: &mut Art) {
     let shore = a.h * 7 / 10;
-    let deck = shore - (shore / 5).max(1);
+    let deck = shore - (shore / 6).max(1);
+    let tower_top = deck / 5;
+    let cable_top = tower_top + 1;
     let span = (a.w / 2).max(1);
     a.sky(shore, rgb(0x0c1233), rgb(0x55528b));
     a.city(shore, shore / 3, 15);
     for x in 0..a.w {
         let d = (x - a.w / 2) as f32 * 2. / span as f32;
         let t = if d.abs() > 1. { 2. - d.abs() } else { d.abs() };
-        let y = deck - 1 - (t * t * (deck - 1) as f32 * 0.8) as i32;
+        let cable_rise = (deck - 1 - cable_top).max(0);
+        let y = deck - 1 - (t.powi(2) * cable_rise as f32).round() as i32;
         if x % 3 == 0 {
             for j in y..deck {
                 a.put(x, j, '|', rgb(0x8596d8));
@@ -153,11 +161,22 @@ fn busan(a: &mut Art) {
             BG,
         );
     }
+    if shore - deck >= 2 {
+        for x in 0..a.w {
+            a.ink(
+                x,
+                deck + 1,
+                if x % 4 == 0 { '+' } else { '-' },
+                LAVENDER,
+                BG,
+            );
+        }
+    }
     for x in [a.w / 2 - span / 2, a.w / 2 + span / 2] {
-        for y in deck / 6..shore {
+        for y in tower_top..shore {
             a.text(x - 1, y, "| |", CYAN);
         }
-        a.text(x - 1, deck / 6, "+-+", CREAM);
+        a.text(x - 1, tower_top, "+-+", CREAM);
         a.text(x - 1, deck / 2, "|-|", CYAN);
     }
     a.water(shore, rgb(0x193468));

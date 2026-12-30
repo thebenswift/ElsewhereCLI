@@ -19,6 +19,9 @@ use crate::{
 fn greeting(app: &App, width: usize) -> Line<'static> {
     let (native, meaning) = app.greeting();
     let mut line = Line::from(native.fg(app.palette().accent));
+    if meaning.is_empty() {
+        return line;
+    }
     let gloss = format!("  ·  {meaning}").fg(app.palette().muted);
     if line.width() + gloss.width() <= width {
         line.push_span(gloss);

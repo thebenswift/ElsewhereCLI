@@ -60,7 +60,19 @@ fn paint(a: &mut Art) {
     }
     let large = a.h >= 14;
     let (w, h) = (a.w, a.h);
-    let cable = |x: i32| h / 10 + (w - x) * h / (w * 3);
+    let cable = |x: i32| {
+        let t = x as f32 / w as f32;
+        h / 10 + ((1. - t) * h as f32 / 3. + t * (1. - t) * h as f32 / 4.).round() as i32
+    };
+    if h >= 12 {
+        let x = w * 4 / 5;
+        let y = cable(x);
+        let steel = rgb(0x36535a);
+        for j in y + 1..h * 4 / 5 {
+            a.text(x - 1, j, if j % 3 == 0 { "|X|" } else { "| |" }, steel);
+        }
+        a.text(x - 3, y, "o==+==o", steel);
+    }
     for x in 0..w {
         a.put(
             x,

@@ -11,8 +11,22 @@ use crate::app::App;
 pub fn render(frame: &mut Frame, area: Rect, app: &App) {
     let p = app.palette();
     let scene = app.scene();
-    app.render_scene(frame, area);
-    if app.hide_header || (app.settings.wander && app.idle.as_secs() >= 4) || area.is_empty() {
+    if area.is_empty() || area.height < 5 {
+        app.render_scene(frame, area);
+        return;
+    }
+
+    app.render_scene(
+        frame,
+        Rect::new(area.x, area.y + 1, area.width, area.height - 1),
+    );
+    if app.hide_header || (app.settings.wander && app.idle.as_secs() >= 4) {
+        // Extend the sky through the header row without shifting the scene.
+        let buf = frame.buffer_mut();
+        for x in area.left()..area.right() {
+            let bg = buf[(x, area.y + 1)].bg;
+            buf[(x, area.y)].set_bg(bg);
+        }
         return;
     }
 

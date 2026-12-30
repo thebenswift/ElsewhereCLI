@@ -62,11 +62,25 @@ fn paint(a: &mut Art) {
     a.hills(shore, shore * 2 / 5, rgb(0x534478), 7);
     a.hills(shore, shore * 3 / 10, rgb(0x302a54), 2);
     a.city(shore, (shore + 2) / 3, 42);
-    // Taipei 101 stands several blocks back from the river.
-    let bank = if shore >= 14 { (shore / 7).max(2) } else { 0 };
-    tower(a, x, shore - bank);
-    if bank > 0 {
-        a.city(shore, bank, 78);
+    let bank = if shore >= 7 { 1 + shore / 20 } else { 0 };
+    let street = shore - bank;
+    // The tower and the surrounding blocks share a street level behind the levee.
+    a.city(street, (street / 7).max(1), 78);
+    tower(a, x, street);
+    for y in street..shore {
+        let concrete = mix(rgb(0x39384d), rgb(0x807a75), a.air.daylight());
+        let coping = mix(concrete, LAVENDER, 0.35);
+        for col in 0..a.w {
+            let joint = (col + (y - street) * 3) % 9 == 0;
+            let ch = if joint {
+                '+'
+            } else if y == street {
+                '_'
+            } else {
+                '-'
+            };
+            a.ink(col, y, ch, coping, concrete);
+        }
     }
     if shore >= 6 && a.w >= 30 {
         bridge(a, shore);
@@ -133,7 +147,8 @@ fn bridge(a: &mut Art, base: i32) {
 fn river(a: &mut Art, shore: i32, tower: i32) {
     let depth = a.h - shore;
     for x in (1..a.w).step_by(4) {
-        let tint = [PINK, YELLOW, CYAN, LAVENDER][(x / 4 % 4) as usize];
+        let (lamp, _) = a.colors(x, (shore - 1).max(0));
+        let tint = mix(lamp, CYAN, 0.16);
         a.put(x, shore, '.', tint);
         if depth >= 4 {
             a.glow(x, shore, (5, depth), tint, 0.13);
@@ -175,7 +190,7 @@ fn river(a: &mut Art, shore: i32, tower: i32) {
             let wave = (d as f32 * 3.4 + i as f32 * 0.65 + a.tick as f32 * 0.09).sin();
             if wave > 0. || noise(i, d) % 5 == 0 {
                 let shade = mix(
-                    CYAN,
+                    mix(CYAN, rgb(0x487481), a.air.daylight() * 0.78),
                     rgb(0x243968),
                     t * 0.75 + i.abs() as f32 / width as f32 * 0.25,
                 );
@@ -239,16 +254,21 @@ fn tower(a: &mut Art, x: i32, base: i32) {
             floor == 0 || floor / body != (floor - 8) / body
         };
         let lower = y >= base - foot;
-        let half = if lower {
-            width + (y - (base - foot) + 1) / 2
+        let podium = lower && base >= 5 && y >= base - (foot / 2).max(1);
+        let half = if podium {
+            width + (width / 2).max(1)
+        } else if lower {
+            width
         } else if rim && body >= 5 {
             width + 1
         } else {
             width
         };
         for i in -half..=half {
-            let (ch, color) = if lower && i.abs() == half {
-                (if i < 0 { '/' } else { '\\' }, LAVENDER)
+            let (ch, color) = if podium && i.abs() < (width / 2).max(1) {
+                (if i == 0 { '|' } else { ':' }, YELLOW)
+            } else if lower && i.abs() == half {
+                ('|', LAVENDER)
             } else if rim && !lower && body >= 5 {
                 (
                     if i == -half {
@@ -271,7 +291,9 @@ fn tower(a: &mut Art, x: i32, base: i32) {
                 )
             };
             let glass = if i < 0 { rgb(0x155461) } else { rgb(0x143340) };
-            let shade = if rim && !lower {
+            let shade = if podium {
+                mix(glass, rgb(0x565969), 0.55)
+            } else if rim && !lower {
                 mix(glass, CYAN, 0.23)
             } else {
                 glass

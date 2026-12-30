@@ -55,7 +55,8 @@ fn paint(a: &mut Art) {
     let plaza = mix(rgb(0x42384b), rgb(0xb6aa82), daylight);
     for y in base..a.h {
         for x in 0..a.w {
-            let path = (x - a.w / 2).abs() < a.w / 5 + (y - base) * 2;
+            let depth = (y - base) as f32 / (a.h - base) as f32;
+            let path = (x - a.w / 2).abs() < (a.w as f32 * (0.13 + 0.30 * depth)) as i32;
             let color = if path { plaza } else { grass };
             let n = noise(x, y);
             let glyph = match n % 13 {
@@ -71,7 +72,7 @@ fn paint(a: &mut Art) {
     let center = a.w / 2;
     let rise = (a.h * 9 / 20).max(1);
     let half = (a.w / 3).min(a.h * 2).max(2);
-    let summit = (half / 4).max(1);
+    let summit = (half / 5).max(1);
     let stone = mix(rgb(0x575166), rgb(0xd2be92), daylight);
     let shade = mix(rgb(0x332e45), rgb(0x88775e), daylight);
     let edge = mix(stone, rgb(0xffe4b2), 0.32);
@@ -107,11 +108,13 @@ fn paint(a: &mut Art) {
         }
     }
 
-    let roof_height = (a.h / 10).max(2);
+    let roof_height = (a.h / 9).max(2).min(top);
     for y in top - roof_height..top {
         for dx in -summit..=summit {
             let (ch, fg, bg) = if y == top - roof_height {
                 ('_', edge, shade)
+            } else if roof_height >= 3 && y == top - roof_height + 1 {
+                ('=', edge, stone)
             } else if dx.abs() < (summit / 3).max(1) {
                 (' ', shade, rgb(0x26253a))
             } else {

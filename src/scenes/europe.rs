@@ -23,11 +23,11 @@ pub const FRANCE: Country = Country {
                 city: "Paris",
                 viewpoint: "Seine",
                 story: "From the riverbank, the tower’s iron legs frame a little piece of Paris. A boat glides by and breaks the gold reflection into dashes.",
-                caption: "A light sweeps over the rooftops of Paris.",
+                caption: "The tower’s golden ironwork rises over the Seine.",
                 discoveries: &[
                     "Tour means tower in French.",
                     "The river below is the Seine.",
-                    "Watch the beacon sweep across the sky.",
+                    "Look for the narrow antenna above the ironwork.",
                     "Un bateau is a boat.",
                     "Look through the arch between the legs.",
                     "La lumière means light.",
@@ -160,12 +160,17 @@ fn paris(a: &mut Art) {
     let cx = a.w * 3 / 5;
     let top = shore / 9;
     let height = (shore - top).max(1);
-    let gold = rgb(0xffb754);
-    let beam = (a.tick as f32 / 32.).sin();
-    for d in 1..a.w / 2 {
-        let x = cx + (beam * d as f32) as i32;
-        let y = top + d / 7;
-        a.glow(x, y, (3, 2), CREAM, 0.08 * (1. - a.air.daylight()));
+    let day = a.air.daylight();
+    let gold = mix(rgb(0xffb754), rgb(0x7d7168), day);
+    let iron = mix(rgb(0x56303b), rgb(0x514753), day);
+    for x in 0..a.w {
+        a.ink(
+            x,
+            shore - 1,
+            if x % 5 == 0 { ':' } else { '_' },
+            rgb(0xa78c81),
+            iron,
+        );
     }
     let base = (height * 2 / 3).min(a.w / 4).max(2);
     for y in top..shore {
@@ -173,7 +178,7 @@ fn paris(a: &mut Art) {
         let r = (t.powf(2.6) * base as f32).round() as i32;
         let platform = y == top + height * 2 / 3 || y == top + height * 4 / 9;
         for dx in -r..=r {
-            if t > 0.79 && dx.abs() < ((t - 0.79).sqrt() * base as f32 * 1.15) as i32 {
+            if t > 0.70 && dx.abs() < ((t - 0.70).sqrt() * base as f32 * 1.45) as i32 {
                 continue;
             }
             let edge = dx.abs() == r;
@@ -188,14 +193,7 @@ fn paris(a: &mut Art) {
             } else {
                 '.'
             };
-            let sparkle = (noise(dx, y) as u64 + a.tick / 3).is_multiple_of(19);
-            a.ink(
-                cx + dx,
-                y,
-                ch,
-                if sparkle || platform { CREAM } else { gold },
-                rgb(0x56303b),
-            );
+            a.ink(cx + dx, y, ch, if platform { CREAM } else { gold }, iron);
         }
         if platform {
             for x in [cx - r - 1, cx + r + 1] {
@@ -203,8 +201,8 @@ fn paris(a: &mut Art) {
             }
         }
     }
-    a.glow(cx, top, (6, 3), gold, 0.6);
-    a.put(cx, top, '*', CREAM);
+    a.glow(cx, top, (6, 3), gold, 0.6 * (1. - day));
+    a.put(cx, top, if a.air.night() { '*' } else { '+' }, gold);
     a.water(shore, rgb(0x233562));
     let x = ((a.tick / 3) % (a.w + 13) as u64) as i32 - 12;
     let y = shore + (a.h - shore) / 2;
@@ -222,22 +220,25 @@ fn mont(a: &mut Art) {
     for dx in -radius..=radius {
         let slope = dx.abs() as f32 / radius as f32;
         let roof = shore
-            - ((1. - slope.sqrt()) * shore as f32 * 0.6) as i32
+            - ((1. - slope.powf(0.65)) * shore as f32 * 0.62) as i32
             - 1
             - noise(dx.div_euclid(4), 3) % ((shore / 8).max(1));
         for y in roof..shore {
             let n = noise(dx, y);
+            let rock = y >= shore - (shore / 7).max(1);
             let stone = mix(
                 rgb(0x38405b),
                 rgb(0xbb956f),
-                0.17 + (dx > 0) as u8 as f32 * 0.25,
+                0.16 + a.air.daylight() * 0.38 + if dx > 0 { 0.15 } else { 0. },
             );
-            let ch = if y == roof {
+            let ch = if y == roof && !rock {
                 if dx.rem_euclid(4) == 1 { '^' } else { '_' }
-            } else if n % 5 == 0 {
+            } else if !rock && dx.rem_euclid(4) == 2 && y % 3 == 0 {
                 ':'
+            } else if n % 6 == 0 {
+                '.'
             } else {
-                '#'
+                ' '
             };
             a.ink(
                 cx + dx,
@@ -272,7 +273,20 @@ fn mont(a: &mut Art) {
         }
     }
     for y in shore / 10..=roof {
-        a.put(cx, y, '|', CREAM);
+        let t = (y - shore / 10) as f32 / (roof - shore / 10).max(1) as f32;
+        let half = (t * (shore / 10) as f32).round() as i32;
+        for dx in -half..=half {
+            let ch = if half == 0 {
+                '|'
+            } else if dx == -half {
+                '/'
+            } else if dx == half {
+                '\\'
+            } else {
+                ':'
+            };
+            a.ink(cx + dx, y, ch, CREAM, rgb(0x574957));
+        }
     }
     a.put(cx, shore / 10, '+', YELLOW);
     a.glow(cx, shore / 10, (4, 2), YELLOW, 0.55);
@@ -326,20 +340,43 @@ fn venice(a: &mut Art) {
         }
         x += width;
     }
-    let radius = (a.w / 3).max(1);
+    let radius = (a.w * 39 / 100).max(1);
+    let stone = mix(rgb(0x8e6c74), rgb(0xd9bca0), a.air.daylight());
     for dx in -radius..=radius {
         let t = dx as f32 / radius as f32;
-        let rise = (shore as f32 * 0.36 * (1. - t * t).sqrt()) as i32;
-        let y = shore - rise;
-        for j in y - 2..y {
-            a.ink(
-                a.w / 2 + dx,
-                j,
-                if j == y - 2 { '_' } else { '=' },
-                CREAM,
-                rgb(0xaa7965),
-            );
+        let opening = (shore as f32 * 0.36 * (1. - t * t).sqrt()).round() as i32;
+        let soffit = shore - opening;
+        let deck =
+            (shore - ((1. - t.abs()) * shore as f32 * 0.43).round() as i32 - 1).min(soffit - 1);
+        for y in deck..soffit {
+            let ch = if y == deck {
+                if t < -0.2 {
+                    '/'
+                } else if t > 0.2 {
+                    '\\'
+                } else {
+                    '_'
+                }
+            } else if y == soffit - 1 {
+                '='
+            } else if dx % 4 == 0 {
+                ':'
+            } else {
+                ' '
+            };
+            a.ink(a.w / 2 + dx, y, ch, CREAM, stone);
         }
+        if dx.abs() * 5 >= radius * 4 {
+            for y in soffit..shore {
+                a.ink(a.w / 2 + dx, y, ':', CREAM, stone);
+            }
+        }
+    }
+    if shore >= 12 && a.w >= 30 {
+        let gable = shore - (shore as f32 * 0.43).round() as i32 - 4;
+        a.text(a.w / 2 - 2, gable, r" /\", CREAM);
+        a.text(a.w / 2 - 2, gable + 1, r"/__\", CREAM);
+        a.text(a.w / 2 - 2, gable + 2, "|::|", CREAM);
     }
     a.water(shore, rgb(0x125868));
     let x = ((a.tick / 4) % (a.w + 22) as u64) as i32 - 19;
@@ -368,25 +405,20 @@ fn tuscany(a: &mut Art) {
     }
     let cx = a.w * 3 / 5;
     let y = a.h * 3 / 4;
+    let (w, h) = (a.w, a.h);
+    let road = |row: i32| {
+        let t = (row - y) as f32 / (h - y) as f32;
+        cx - (t * (0.18 + 0.15 * (t * 5.).sin()) * w as f32) as i32
+    };
     let mut last = cx;
     for j in y..a.h {
         let t = (j - y) as f32 / (a.h - y) as f32;
-        let x = cx - (t * (0.14 + 0.18 * (t * 5.).sin()) * a.w as f32) as i32;
+        let x = road(j);
         let r = (t * a.w as f32 / 28.) as i32;
         for dx in last.min(x) - r..=last.max(x) + r {
             a.ink(dx, j, '.', CREAM, rgb(0xcbab74));
         }
         last = x;
-    }
-    for i in [-3, -2, -1, 1, 2, 3] {
-        let x = cx + i * (a.w / 14).max(2);
-        let h = (a.h / 5 + noise(i, 8) % 3).max(2);
-        for j in 0..h {
-            let r = (j.min(h - j) * 2 / 5).min(2);
-            for dx in -r..=r {
-                a.ink(x + dx, y - j, '|', rgb(0x284b42), rgb(0x122e2a));
-            }
-        }
     }
     for (row, facade) in [r"/^^^^^\", "|:| :|:", "|__|__|"].iter().enumerate() {
         for (col, ch) in facade.chars().enumerate() {
@@ -399,6 +431,23 @@ fn tuscany(a: &mut Art) {
                 if ch == ':' { YELLOW } else { CREAM },
                 color,
             );
+        }
+    }
+    for i in 0..4.min(a.h - y) {
+        let foot = y + (a.h - y - 1) * i / 4;
+        let x = road(foot) - (a.w / 18).max(4) - i;
+        let height = (a.h / 8 + i).max(2).min(foot + 1);
+        for j in 0..height {
+            let r = i32::from(j > 0 && j < height - 1 && height >= 4);
+            for dx in -r..=r {
+                a.ink(
+                    x + dx,
+                    foot - j,
+                    if dx == 0 { '|' } else { ':' },
+                    rgb(0x426455),
+                    rgb(0x183a2d),
+                );
+            }
         }
     }
     birds(a, a.h / 4);

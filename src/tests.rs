@@ -160,7 +160,10 @@ fn explore_fits_flags_and_counts_and_uses_the_terminal_width() {
             buffer[(width - 1 - margin as u16, y as u16)].bg,
             app.palette().paper
         );
-        for entry in COUNTRIES {
+        // The compact browser scrolls to reveal the last destination.
+        let visible = COUNTRIES.len() - usize::from(width == 42);
+        for &index in crate::scenes::DESTINATIONS.iter().take(visible) {
+            let entry = &COUNTRIES[index];
             let (flag, name) = (entry.flag, entry.name);
             let row = rows
                 .iter()
@@ -189,6 +192,7 @@ fn explore_fits_flags_and_counts_and_uses_the_terminal_width() {
             [
                 "China",
                 "Egypt",
+                "England",
                 "France",
                 "Italy",
                 "Japan",
@@ -199,7 +203,7 @@ fn explore_fits_flags_and_counts_and_uses_the_terminal_width() {
                 "Thailand",
                 "United States",
                 "Vietnam"
-            ]
+            ][..visible]
         );
     }
 }
@@ -210,7 +214,7 @@ fn artwork_uses_only_printable_ascii_at_every_scale() {
     for p in crate::scenes::places() {
         (app.country_index, app.scene_index) = p;
         let scene = app.scene();
-        for (w, h) in [(24, 4), (74, 12), (120, 40)] {
+        for (w, h) in [(24, 4), (74, 12), (120, 40), (128, 6), (12, 70)] {
             let mut terminal = Terminal::new(TestBackend::new(w, h)).unwrap();
             for tick in [0, 37, 601] {
                 app.animation.frame = tick;
@@ -990,18 +994,19 @@ fn shuffled_discoveries_survive_revisits_and_normal_exit() {
 #[test]
 fn european_clocks_and_lighting_change_together() {
     use time::{Date, Month};
-    for id in ["paris", "mont", "venice", "tuscany"] {
+    for id in ["london", "paris", "mont", "venice", "tuscany"] {
+        let standard = u8::from(id != "london");
         let mut app = start(id);
-        for (month, day, before, after) in [(Month::March, 29, 1, 3), (Month::October, 25, 2, 2)] {
+        for (month, day, before, after) in [(Month::March, 29, 0, 2), (Month::October, 25, 1, 1)] {
             app.utc = Date::from_calendar_date(2026, month, day)
                 .unwrap()
                 .with_hms(0, 59, 0)
                 .unwrap()
                 .assume_utc();
-            assert_eq!(app.local().hour(), before);
+            assert_eq!(app.local().hour(), before + standard);
             app.utc += time::Duration::minutes(1);
-            assert_eq!(app.local().hour(), after);
-            assert_eq!(app.air(app.place()).hour, after as f32);
+            assert_eq!(app.local().hour(), after + standard);
+            assert_eq!(app.air(app.place()).hour, (after + standard) as f32);
         }
     }
 }
@@ -1069,5 +1074,24 @@ fn us_daylight_saving_changes_at_each_coasts_local_time() {
                 "{id} after {utc}"
             );
         }
+    }
+}
+
+#[test]
+fn eiffel_tower_lighting_stays_steady() {
+    let mut app = start("paris --night --clear");
+    let mut terminal = Terminal::new(TestBackend::new(100, 30)).unwrap();
+    let mut render_lights = |app: &App| {
+        terminal
+            .draw(|frame| app.render_scene(frame, frame.area()))
+            .unwrap();
+        let buffer = terminal.backend().buffer();
+        // Sample empty sky along the former beam and a light on the ironwork.
+        (buffer[(75, 4)].bg, buffer[(60, 13)].fg)
+    };
+    let steady = render_lights(&app);
+    for frame in (3..120).step_by(3) {
+        app.animation.frame = frame;
+        assert_eq!(render_lights(&app), steady);
     }
 }

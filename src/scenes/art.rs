@@ -239,10 +239,16 @@ impl Art<'_> {
                     );
                     for y in roof..base {
                         let light = noise(x, y + seed);
-                        let lit = (light as u64 + self.tick / 15) % 47
-                            > 4 + (self.air.daylight() * 38.) as u64;
+                        // Keep most apartments stable. Only a few lights change at a time.
+                        let occupied = light % 47 > 5 + (self.air.daylight() * 35.) as i32;
+                        let lit = occupied
+                            && (light % 29 != 0
+                                || !(light as u64 + self.tick / 90).is_multiple_of(7));
+                        let window = i % 2 == 1 && (y - roof) % 3 != 2;
                         let (ch, fg) = if edge {
                             ('|', rim)
+                        } else if !window {
+                            (' ', wall)
                         } else if layer == 0 {
                             (
                                 if light % 3 == 0 { ':' } else { '.' },
@@ -263,19 +269,29 @@ impl Art<'_> {
     }
 
     pub fn water(&mut self, shore: i32, deep: Color) {
+        let shore = shore.clamp(1, self.h);
+        let Color::Rgb(r, g, b) = deep else { return };
+        let seed = i32::from(r) + i32::from(g) * 3 + i32::from(b) * 7;
+        let roughness = if self.air.clear() { 1. } else { 1.5 };
+        let deep = mix(deep, rgb(0x398194), self.air.daylight() * 0.45);
+        let sky = self.colors(self.w / 2, 0);
         for y in shore..self.h {
             let d = y - shore;
             let depth = d as f32 / (self.h - shore) as f32;
-            let deep = mix(deep, rgb(0x398194), self.air.daylight() * 0.45);
             let shade = mix(deep, BG, 0.15 + depth * 0.7);
             for x in 0..self.w {
-                let p = x as f32 * 0.24 + d as f32 * 4.1 + self.tick as f32 * 0.065;
-                let wave = p.sin() + (p * 0.42 - d as f32 * 0.85).cos();
-                let dx = (wave * (0.7 + depth * 1.7)).round() as i32;
-                let source = (shore - 1 - d * 2).max(0);
-                let (light, sky) = self.colors((x + dx).clamp(0, self.w - 1), source);
-                let glint = mix(light, LAVENDER, 0.14);
-                let ripples = wave + (noise(x / 3, d) % 13) as f32 * 0.11;
+                let spacing = 1. + depth * 2.;
+                let p = x as f32 * 0.39 / spacing + d as f32 * 2.9 + self.tick as f32 * 0.055;
+                let wave = p.sin() + (p * 0.61 + seed as f32 * 0.13).cos();
+                let dx = (wave * depth * 2. * roughness).round() as i32;
+                let source = shore - 1 - d;
+                let (light, reflection) = if source >= 0 {
+                    self.colors((x + dx).clamp(0, self.w - 1), source)
+                } else {
+                    sky
+                };
+                let glint = mix(mix(reflection, light, 0.62), LAVENDER, 0.10);
+                let ripples = wave + (noise(x / 3, d + seed) % 13) as f32 * 0.075;
                 let ch = if ripples > 2. {
                     '~'
                 } else if ripples > 1.1 {
@@ -287,8 +303,8 @@ impl Art<'_> {
                 } else {
                     ' '
                 };
-                let bg = mix(shade, sky, 0.55 - 0.4 * depth);
-                self.ink(x, y, ch, mix(bg, glint, 0.89 - depth * 0.36), bg);
+                let bg = mix(shade, reflection, 0.64 - 0.49 * depth);
+                self.ink(x, y, ch, mix(bg, glint, 0.48 + depth * 0.13), bg);
             }
         }
     }

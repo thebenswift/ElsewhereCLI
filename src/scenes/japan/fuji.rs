@@ -83,7 +83,8 @@ fn paint(a: &mut Art) {
 fn sun(a: &mut Art, x: i32, shore: i32) {
     let radius = (shore as f32 / 9.).clamp(1., (a.w as f32 / 10.).max(1.));
     // A slow arc lets the sun rise and settle without a jump at the loop point.
-    let y = shore as f32 * (0.64 - 0.10 * (a.tick as f32 / 220.).sin());
+    let altitude = if a.air.daylight() >= 1. { 0.34 } else { 0.64 };
+    let y = shore as f32 * (altitude - 0.06 * (a.tick as f32 / 220.).sin());
     let r = radius.ceil() as i32;
     a.glow(x, y as i32, (r * 7, r * 4), rgb(0xffcf83), 0.60);
     for j in 0..shore {
@@ -232,8 +233,10 @@ fn reflection(a: &mut Art, x: i32, shore: i32) {
                 '-'
             } else if flicker <= 2 {
                 '.'
-            } else {
+            } else if d < shore {
                 reflected
+            } else {
+                ' '
             };
             let gleam = (1. - ((col - x) as f32 / (a.w as f32 * 0.095)).abs()).max(0.)
                 * (0.62 + 0.36 * ripple);

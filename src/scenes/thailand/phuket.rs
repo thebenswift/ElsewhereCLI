@@ -60,16 +60,12 @@ fn paint(a: &mut Art) {
 
     let phase = a.tick as f32 * 0.14;
     let bob = |offset: f32| ((phase + offset).sin() * 1.1).round() as i32;
-    long_tail(
-        a,
-        a.w * 64 / 100,
-        (a.h * 67 / 100 + bob(2.)).max(horizon + 1),
-    );
-    long_tail(
-        a,
-        a.w * 19 / 100,
-        (a.h * 76 / 100 + bob(0.)).max(horizon + 1),
-    );
+    let far = (a.h * 67 / 100 + bob(2.)).clamp(horizon, a.h - 1);
+    let near = (a.h * 79 / 100 + bob(0.)).clamp(horizon, a.h - 1);
+    if a.w >= 30 && near >= far + 2 {
+        draw_long_tail(a, a.w * 64 / 100, far, false);
+    }
+    long_tail(a, a.w / 4, near);
 
     // Sunlit boulders enter from the lower right, with foam at the waterline.
     for x in a.w * 43 / 100..a.w {
@@ -106,8 +102,8 @@ fn paint(a: &mut Art) {
     }
 
     if a.h >= 10 {
-        bough(a, a.w / 5, a.w * 3 / 5, 0, a.h / 8);
-        bough(a, a.w - 1, a.w / 3, a.h / 4, a.h / 4);
+        bough(a, a.w - 1, a.w * 2 / 5, 0, a.h / 7);
+        bough(a, a.w - 1, a.w / 5, a.h / 7, a.h / 8);
     }
 }
 
@@ -142,10 +138,14 @@ fn cliffs(a: &mut Art, horizon: i32) {
     }
 }
 
-fn long_tail(a: &mut Art, center: i32, y: i32) {
+pub(super) fn long_tail(a: &mut Art, center: i32, y: i32) {
+    draw_long_tail(a, center, y, a.w >= 82 && a.h >= 18);
+}
+
+fn draw_long_tail(a: &mut Art, center: i32, y: i32, large: bool) {
     let wood = rgb(0x664a30);
     let rail = rgb(0xf2bc73);
-    let rows: &[&str] = if a.w >= 82 && a.h >= 18 {
+    let rows: &[&str] = if large {
         &[
             "      .------.      /",
             "  _  /_______/     /",
@@ -180,11 +180,7 @@ fn bough(a: &mut Art, start: i32, reach: i32, top: i32, drop: i32) {
     let leaf = mix(rgb(0x254c3d), rgb(0xb2ca51), a.air.daylight() * 0.75);
     for i in 0..reach {
         let fraction = i as f32 / reach as f32;
-        let x = if start == a.w - 1 {
-            start - i
-        } else {
-            start + i
-        };
+        let x = start - i;
         let y = top + (fraction * (drop as f32 + sway * 1.3)) as i32;
         if i % 3 == 0 {
             a.put(x, y, '=', rgb(0x4c5136));

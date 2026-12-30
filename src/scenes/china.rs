@@ -109,15 +109,43 @@ fn wall(a: &mut Art) {
         let p = x as f32 / w as f32;
         ((0.74 - 0.34 * p + 0.11 * (p * 10.).cos() + 0.05 * (p * 19.).sin()) * h as f32) as i32
     };
+    let wall_depth = |x: i32| (h * (17 * w - 10 * x) / (180 * w)).max(1);
+    let canopy = mix(
+        rgb(0x233c40),
+        a.air.foliage(),
+        0.16 + a.air.daylight() * 0.25,
+    );
+    let valley = rgb(0x192e38);
+    for x in 0..w {
+        let crest = ridge(x) + wall_depth(x);
+        for y in crest..h {
+            let distance = (y - crest) as f32 / (h - crest).max(1) as f32;
+            let n = noise(x / 2 + y / 4, y);
+            let bg = mix(canopy, valley, distance * 0.5 + (n % 5) as f32 * 0.06);
+            let ch = if n % 11 < 2 {
+                '^'
+            } else if n % 11 < 4 {
+                '.'
+            } else {
+                ' '
+            };
+            a.ink(x, y, ch, mix(bg, canopy, 0.55), bg);
+        }
+    }
+
     let stone = mix(rgb(0x56556c), rgb(0xc2b39b), a.air.daylight());
     let mortar = mix(stone, rgb(0x332d41), 0.58);
     let rim = mix(stone, CREAM, 0.46);
     for x in 0..w {
         let y = ridge(x);
-        let depth = (h / 12).max(1);
+        let depth = wall_depth(x);
         for dy in 0..depth {
             let glyph = if dy == 0 {
-                '_'
+                match ridge(x + 1) - ridge(x - 1) {
+                    1.. => '\\',
+                    0 => '_',
+                    _ => '/',
+                }
             } else if (x + dy * 2) % 6 == 0 {
                 ':'
             } else {
@@ -131,7 +159,7 @@ fn wall(a: &mut Art) {
     }
     for (percent, scale) in [(81, 9), (52, 7), (21, 5)] {
         let x = w * percent / 100;
-        let y = ridge(x) + 1;
+        let y = ridge(x) + wall_depth(x) - 1;
         let half = (w / (scale * 2)).clamp(2, 8);
         let top = y - (h / scale).max(2);
         for dy in top..=y {
@@ -162,9 +190,20 @@ fn bund(a: &mut Art) {
     let light = mix(rgb(0xff8ebe), rgb(0xd9bac1), a.air.daylight());
     let steel = rgb(0x504661);
     let pearl = a.w * 3 / 8;
-    let top = shore / 6;
+    let top = shore / 7;
     for y in top..shore {
-        a.ink(pearl, y, '|', light, steel);
+        let stem = y > top + (shore - top) / 3;
+        a.ink(pearl, y, if stem { ':' } else { '|' }, light, steel);
+        if shore >= 13 && stem {
+            for dx in [-2i32, 2] {
+                let flare = if y > shore * 4 / 5 {
+                    (y - shore * 4 / 5) / 2
+                } else {
+                    0
+                };
+                a.ink(pearl + dx.signum() * flare + dx, y, '|', light, steel);
+            }
+        }
     }
     for (y, radius) in [
         (top + (shore - top) / 3, 2),
@@ -187,9 +226,15 @@ fn bund(a: &mut Art) {
         let width = (a.w / 30).clamp(1, width);
         for y in a.h * roof / 100..shore {
             let x = a.w * center / 100 + (shore - y) / 12;
-            for dx in -width..=width {
+            let taper = if center == 67 {
+                ((shore - y) / 7).min(width - 1)
+            } else {
+                0
+            };
+            let half = width - taper;
+            for dx in -half..=half {
                 let lit = (u64::from((noise(x + dx, y) % 19) as u32) + a.tick / 13) % 19 < 5;
-                let glyph = if dx.abs() == width {
+                let glyph = if dx.abs() == half {
                     '|'
                 } else if lit {
                     ':'
@@ -224,7 +269,9 @@ fn li_river(a: &mut Art) {
         let radius = (a.w * span / 100).max(1);
         let stone = mix(rgb(0x29384b), rgb(color), 0.44 + day * 0.56);
         for dx in -radius..=radius {
-            let profile = (1. - (dx as f32 / radius as f32).powi(4)).max(0.).sqrt();
+            let t = dx as f32 / radius as f32;
+            let profile = ((1. - t.abs().powf(if t < 0. { 2.2 } else { 3.4 })).max(0.)).sqrt()
+                * (0.94 + 0.06 * (t * 5. + center as f32).sin());
             let top = shore - (profile * (shore * peak / 100) as f32).round() as i32;
             let x = a.w * center / 100 + dx;
             let face = mix(
@@ -233,8 +280,10 @@ fn li_river(a: &mut Art) {
                 ((dx + radius) as f32 / (radius * 2) as f32) * 0.4,
             );
             for y in top..shore {
-                let glyph = if y == top || noise(x, y) % 6 == 0 {
+                let glyph = if y == top {
                     '.'
+                } else if noise(x + y / 3, y / 4) % 11 == 0 {
+                    ':'
                 } else {
                     ' '
                 };

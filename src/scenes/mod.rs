@@ -2,6 +2,7 @@ pub mod art;
 mod atmosphere;
 mod china;
 mod egypt;
+mod england;
 mod europe;
 mod japan;
 mod korea;
@@ -67,6 +68,7 @@ pub const COUNTRIES: &[Country] = &[
     egypt::EGYPT,
     china::CHINA,
     usa::USA,
+    england::ENGLAND,
 ];
 
 pub static DESTINATIONS: LazyLock<Vec<usize>> = LazyLock::new(|| {
@@ -88,10 +90,10 @@ impl Country {
     }
 
     pub fn local(&self, scene_index: usize, utc: time::OffsetDateTime) -> time::OffsetDateTime {
-        // Central European summer time runs from 01:00 UTC on the last
+        // British and Central European summer time run from 01:00 UTC on the last
         // Sunday in March to the same hour on the last Sunday in October.
         let mut hours = self.standard_hours(scene_index);
-        if matches!(self.name, "France" | "Italy") {
+        if matches!(self.name, "England" | "France" | "Italy") {
             let transition = |month| {
                 let end = time::Date::from_calendar_date(utc.year(), month, 31).unwrap();
                 let sunday =
@@ -117,7 +119,7 @@ impl App {
             COUNTRIES[p.0].local(p.1, self.utc),
             matches!(
                 COUNTRIES[p.0].name,
-                "Japan" | "South Korea" | "France" | "Italy"
+                "Japan" | "South Korea" | "England" | "France" | "Italy"
             ) || matches!(scene(p).info.id, "great-wall" | "shanghai" | "ny"),
         )
     }

@@ -101,14 +101,20 @@ fn bay(a: &mut Art) {
             }
         }
     }
-    for x in a.w / 5..a.w * 4 / 5 {
-        let end = x == a.w / 5 || x == a.w * 4 / 5 - 1;
-        a.ink(x, roof, if end { '\'' } else { '=' }, YELLOW, rgb(0x93514b));
+    let left = a.w * 24 / 100;
+    let bow = a.w * 84 / 100;
+    for x in left..=bow {
+        let end = x == left || x == bow;
+        let deck = rgb(0x93514b);
+        a.ink(x, roof, if end { '\'' } else { '=' }, YELLOW, deck);
+        if x > left + 2 && x < bow - 2 && shore >= 12 {
+            a.ink(x, roof + 1, '_', rgb(0xc69b8b), deck);
+        }
         if !end {
             a.put(
                 x,
                 roof - 1,
-                if noise(x, 2) % 4 == 0 { '*' } else { '_' },
+                if noise(x, 2) % 4 == 0 { '^' } else { '_' },
                 GREEN,
             );
         }
@@ -128,17 +134,31 @@ fn bay(a: &mut Art) {
 fn grove(a: &mut Art) {
     a.sky(a.h, rgb(0x090e2b), rgb(0x61366a));
     a.hills(a.h, a.h / 4, rgb(0x143042), 2);
-    for (i, percent) in [8, 90, 66, 34].into_iter().enumerate() {
+    for (i, (percent, crown, base, spread)) in [
+        (8, 38, 77, 10),
+        (90, 33, 82, 11),
+        (66, 22, 91, 13),
+        (34, 15, 99, 15),
+    ]
+    .into_iter()
+    .enumerate()
+    {
         let x = a.w * percent / 100;
-        let y = a.h * [4, 3, 2, 1][i] / 10;
-        let radius = (a.w / 7).min(a.h).max(2);
-        let depth = (a.h / 3).max(1);
+        let y = (a.h * crown / 100).max(i32::from(a.h >= 7));
+        let foot = a.h * base / 100;
+        let radius = (a.w * spread / 100).min(a.h).max(2);
+        let depth = ((foot - y) / 2).max(1);
         let pulse = (a.tick as f32 / 17. + i as f32).sin() * 0.5 + 0.5;
         let tint = mix(CYAN, PINK, pulse);
-        a.glow(x, y, (radius * 2, depth * 2), tint, 0.43);
+        a.glow(
+            x,
+            y,
+            (radius * 2, depth * 2),
+            tint,
+            0.43 * (1. - a.air.daylight() * 0.75),
+        );
         for k in -radius..=radius {
-            let rise =
-                ((1. - (k as f32 / radius as f32).powi(2)) * depth as f32 * 0.38).round() as i32;
+            let rise = ((k as f32 / radius as f32).powi(2) * depth as f32 * 0.32).round() as i32;
             let glint = (a.tick / 3 + k.unsigned_abs() as u64) % 13 < 2;
             a.put(
                 x + k,
@@ -147,7 +167,7 @@ fn grove(a: &mut Art) {
                 if glint { CREAM } else { tint },
             );
         }
-        for j in y..a.h {
+        for j in y..=foot {
             let t = (1. - (j - y) as f32 / depth as f32).max(0.);
             let r = (t * t * radius as f32) as i32 + 1;
             for k in -r..=r {

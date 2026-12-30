@@ -71,7 +71,7 @@ fn paint(a: &mut Art) {
 
     let sand = mix(rgb(0x3b334a), rgb(0xb99366), daylight);
     let ridge = mix(sand, rgb(0xfce0aa), 0.33);
-    let drift = (a.tick / 4 % 97) as i32;
+    let drift = ((a.tick / 4) % 41) as i32;
     for y in horizon..a.h {
         for x in 0..a.w {
             let n = noise(x, y);
@@ -88,16 +88,27 @@ fn paint(a: &mut Art) {
         }
     }
 
-    pyramid(
-        a,
-        a.w * 53 / 100,
-        base - a.h / 13,
-        a.h * 11 / 20,
-        a.w / 5,
-        true,
-    );
-    pyramid(a, a.w * 26 / 100, base, a.h * 3 / 5, a.w * 24 / 100, false);
-    pyramid(a, a.w * 79 / 100, base + a.h / 16, a.h / 3, a.w / 7, false);
+    for (center, foot, height, width, casing) in [
+        (55, base - a.h / 12, a.h * 11 / 20, 20, true),
+        (25, base, a.h * 3 / 5, 23, false),
+        (81, base + a.h / 16, a.h / 3, 14, false),
+    ] {
+        let x = a.w * center / 100;
+        let half = (a.w * width / 100).min(height * 2).max(1);
+        for dy in 0..(height / 8).max(1) {
+            let spread = half - dy * 3;
+            for dx in -spread..=spread {
+                let shade = mix(sand, rgb(0x594553), 0.45 - dy as f32 / height.max(1) as f32);
+                let fleck = if noise(x + dx, foot + dy) % 9 == 0 {
+                    '.'
+                } else {
+                    ' '
+                };
+                a.ink(x + half / 3 + dy + dx, foot + dy, fleck, shade, shade);
+            }
+        }
+        pyramid(a, x, foot, height, half, casing);
+    }
 }
 
 fn pyramid(a: &mut Art, x: i32, base: i32, height: i32, half: i32, casing: bool) {
@@ -123,7 +134,13 @@ fn pyramid(a: &mut Art, x: i32, base: i32, height: i32, half: i32, casing: bool)
                 ('\\', mix(light, dark, 0.65))
             } else {
                 let face = if dx < seam { light } else { dark };
-                let ch = if noise(x + dx, y) % 9 == 0 { '.' } else { ' ' };
+                let ch = if (!casing || row >= height / 4) && row % 3 == 2 && dx % 5 != 0 {
+                    '-'
+                } else if noise(x + dx, y) % 13 == 0 {
+                    '.'
+                } else {
+                    ' '
+                };
                 (ch, face)
             };
             let face = if casing && row < (height / 4).max(1) {
